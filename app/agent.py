@@ -59,7 +59,15 @@ class AnalyticsAgent:
         correction = ""
         if state.get("error_message"):
             correction = f"\nThe previous SQL failed with this database error: {state['error_message']}\nFix the SQL using the schema."
+        dialect = self.database.engine.dialect.name
+        dialect_guidance = ""
+        if dialect == "sqlite":
+            dialect_guidance = (
+                "\nFor date grouping in SQLite, use strftime('%Y-%m', date_column) "
+                "for year-month grouping; do not use EXTRACT(...)."
+            )
         prompt = f"""You generate one read-only SQL SELECT query for the connected database. Return SQL only, without markdown.
+SQL dialect: {dialect}{dialect_guidance}
 Schema:\n{state.get('schema','')}\nQuestion: {state['user_query']}{correction}
 Never modify data or schema. Use only tables and columns in the schema."""
         response = self.llm.invoke(prompt)

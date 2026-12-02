@@ -20,6 +20,37 @@ def test_column_error_is_reflected_and_retried():
     assert result["db_result"] == [{"order_date": "2025-01-01"}]
     assert result["retry_count"] == 1
 
+def test_sqlite_dialect_guides_month_grouping():
+    db = Database("sqlite://")
+    with db.engine.begin() as conn:
+        conn.execute(text("CREATE TABLE orders (order_date TEXT, amount REAL)"))
+        conn.execute(text("INSERT INTO orders VALUES ('2025-01-12', 450), ('2025-01-23', 250), ('2025-02-04', 1200), ('2025-02-18', 100), ('2025-03-02', 600), ('2025-03-20', 2400)"))
+    agent = AnalyticsAgent(db, api_key="")
+    prompts = []
+
+    class FakeResponse:
+        def __init__(self, content): self.content = content
+
+    class FakeLLM:
+        def invoke(self, prompt):
+            prompts.append(prompt)
+            if len(prompts) == 1:
+                return FakeResponse("SELECT SUM(amount), EXTRACT(MONTH FROM order_date) FROM orders GROUP BY EXTRACT(MONTH FROM order_date)")
+            return FakeResponse("SELECT strftime('%Y-%m', order_date) AS month, SUM(amount) AS total_sales FROM orders GROUP BY month ORDER BY month")
+
+    agent.llm = FakeLLM()
+    result = agent.ask("Show total sales by month")
+
+    assert result["db_result"] == [
+        {"month": "2025-01", "total_sales": 700.0},
+        {"month": "2025-02", "total_sales": 1300.0},
+        {"month": "2025-03", "total_sales": 3000.0},
+    ]
+    assert result["retry_count"] == 1
+    assert "SQL dialect: sqlite" in prompts[0]
+    assert "strftime('%Y-%m', date_column)" in prompts[0]
+    assert "EXTRACT(...)" in prompts[0]
+
 def test_retry_limit_stops_after_three_attempts():
     db = Database("sqlite://")
     with db.engine.begin() as conn:
