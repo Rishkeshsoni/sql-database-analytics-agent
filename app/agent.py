@@ -17,18 +17,27 @@ class AgentState(TypedDict, total=False):
     logs: list[str]
 
 class AnalyticsAgent:
-    def __init__(self, database: Database, model: str = "gpt-4o-mini", api_key: str = "", max_retries: int | None = None):
+    def __init__(
+        self,
+        database: Database,
+        model: str = "gpt-4o-mini",
+        api_key: str = "",
+        base_url: str = "",
+        max_retries: int | None = None,
+    ):
         self.database = database
         self.model = model
         self.api_key = api_key
         self.max_retries = min(3, max(0, int(max_retries if max_retries is not None else os.getenv("MAX_RETRIES", "3"))))
         self.llm = None
-        if api_key:
-            try:
-                from langchain_openai import ChatOpenAI
-                self.llm = ChatOpenAI(model=model, api_key=api_key, temperature=0)
-            except Exception:
-                self.llm = None
+        if api_key or base_url:
+            from langchain_openai import ChatOpenAI
+            self.llm = ChatOpenAI(
+                model=model,
+                api_key=api_key or "ollama",
+                base_url=base_url or None,
+                temperature=0,
+            )
         graph = StateGraph(AgentState)
         graph.add_node("inspect_schema", self.inspect_schema_node)
         graph.add_node("generate_sql", self.generate_sql_node)
@@ -46,7 +55,7 @@ class AnalyticsAgent:
 
     def generate_sql_node(self, state: AgentState) -> AgentState:
         if self.llm is None:
-            raise RuntimeError("Set OPENAI_API_KEY in .env to generate SQL from natural language.")
+            raise RuntimeError("Set OPENAI_API_KEY or configure LLM_BASE_URL in .env to generate SQL.")
         correction = ""
         if state.get("error_message"):
             correction = f"\nThe previous SQL failed with this database error: {state['error_message']}\nFix the SQL using the schema."

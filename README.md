@@ -17,7 +17,13 @@ python seed.py
 streamlit run app.py
 ```
 
-Add your `OPENAI_API_KEY` to `.env` for LLM-powered queries. The sample database is `data/analytics.db`; the sidebar can also seed it. Keep secrets in `.env`, which is ignored by Git.
+For LLM-powered queries, either add an `OPENAI_API_KEY` and set `OPENAI_MODEL=gpt-4o-mini`, or use a local Ollama model without an API key:
+
+```powershell
+ollama pull llama3.2
+```
+
+Set `OPENAI_MODEL=llama3.2` and `LLM_BASE_URL=http://localhost:11434/v1` in `.env`, then restart Streamlit. The sample database is `data/analytics.db`; the sidebar can also seed it. Keep secrets in `.env`, which is ignored by Git.
 
 ## Safety and correction flow
 

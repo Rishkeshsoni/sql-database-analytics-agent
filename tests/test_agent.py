@@ -37,3 +37,7 @@ def test_retry_limit_stops_after_three_attempts():
     assert result["retry_count"] == 3
     assert calls["n"] == 4
     assert "failed after 3 correction attempt(s)" in result["error_message"]
+
+def test_local_openai_compatible_endpoint_needs_no_api_key():
+    agent = AnalyticsAgent(Database("sqlite://"), model="llama3.2", base_url="http://localhost:11434/v1")
+    assert agent.llm is not None

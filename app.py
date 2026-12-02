@@ -16,15 +16,16 @@ st.title("SQL & Database Analytics Agent")
 st.caption("Ask questions about your data. The agent inspects the schema, generates read-only SQL, and self-corrects database errors.")
 
 @st.cache_resource
-def get_agent(url: str, model: str, key: str) -> AnalyticsAgent:
+def get_agent(url: str, model: str, key: str, base_url: str) -> AnalyticsAgent:
     db = Database(url)
-    return AnalyticsAgent(db, model=model, api_key=key)
+    return AnalyticsAgent(db, model=model, api_key=key, base_url=base_url)
 
 url = os.getenv("DATABASE_URL", "sqlite:///./data/analytics.db")
 model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 key = os.getenv("OPENAI_API_KEY", "")
+base_url = os.getenv("LLM_BASE_URL", "")
 Path("data").mkdir(exist_ok=True)
-agent = get_agent(url, model, key)
+agent = get_agent(url, model, key, base_url)
 with st.sidebar:
     st.header("Database")
     st.code(url, language=None)
@@ -33,12 +34,14 @@ with st.sidebar:
         seed_database(url)
         st.success("Sample orders data is ready.")
     st.caption("For a different database, set DATABASE_URL in .env and restart Streamlit.")
-    if not key:
-        st.info("Set OPENAI_API_KEY in .env to enable natural-language SQL generation.")
+    if not key and not base_url:
+        st.info("Set OPENAI_API_KEY or LLM_BASE_URL in .env to enable natural-language SQL generation.")
+    elif base_url:
+        st.caption(f"LLM endpoint: {base_url} (local or OpenAI-compatible)")
 
 question = st.text_area("Ask a question", placeholder="Show total sales by month", height=100)
 if st.button("Run query", type="primary", disabled=not question.strip()):
-    with st.spinner("Inspecting schema and querying safely?"):
+    with st.spinner("Inspecting schema and querying safely..."):
         try:
             result = agent.ask(question)
         except Exception as exc:
@@ -50,7 +53,7 @@ if st.button("Run query", type="primary", disabled=not question.strip()):
                 st.error(result["error_message"])
             else:
                 st.success("Query completed")
-                rows = result.get("rows", [])
+                rows = result.get("db_result", [])
                 if rows:
                     frame = pd.DataFrame(rows)
                     st.dataframe(frame, use_container_width=True, hide_index=True)
