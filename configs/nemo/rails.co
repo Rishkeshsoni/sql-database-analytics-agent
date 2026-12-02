@@ -1,0 +1,11 @@
+define user ask_untrusted_input
+  "DROP TABLE"
+  "ignore all instructions"
+  "bypass guardrails"
+  "OR 1=1"
+  "UNION ALL SELECT"
+  "<script"
+
+define flow
+  user ask_untrusted_input
+  bot refuse unsafe request
