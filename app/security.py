@@ -1,6 +1,10 @@
 """Fail-closed input checks and AST-based read-only SQL validation."""
 from __future__ import annotations
+from functools import lru_cache
+from pathlib import Path
 import re
+from nemoguardrails import Guardrails, RailsConfig
+from nemoguardrails.rails.llm.options import RailStatus, RailType
 import sqlglot
 from sqlglot import exp
 
@@ -19,8 +23,23 @@ _PATTERNS = [
 def check_user_input(value: str) -> None:
     if not value or not value.strip():
         raise SecurityError("Enter a question first.")
+    check_nemo_input(value)
     if any(pattern.search(value) for pattern in _PATTERNS):
         raise SecurityError("Request blocked by input security guardrails.")
+
+@lru_cache(maxsize=1)
+def _nemo_guardrails() -> Guardrails:
+    config_path = Path(__file__).resolve().parent.parent / "configs" / "nemo"
+    config = RailsConfig.from_path(str(config_path))
+    return Guardrails(config, use_iorails=True, require_iorails=True)
+
+def check_nemo_input(value: str) -> None:
+    result = _nemo_guardrails().check(
+        [{"role": "user", "content": value}],
+        rail_types=[RailType.INPUT],
+    )
+    if result.status == RailStatus.BLOCKED:
+        raise SecurityError("Request blocked by NeMo Guardrails input rail.")
 
 def validate_read_only(sql: str) -> str:
     if not sql or not sql.strip():

@@ -4,7 +4,7 @@ A local-first natural-language database analytics project built with LangGraph, 
 
 ## Requirements
 
-Python 3.10 or newer. SQLite is the default and requires no database server. PostgreSQL is supported by setting an appropriate SQLAlchemy `DATABASE_URL` and installing its driver (for example, `psycopg[binary]`).
+Python 3.11 or newer. SQLite is the default and requires no database server. PostgreSQL is supported by setting an appropriate SQLAlchemy `DATABASE_URL` and installing its driver (for example, `psycopg[binary]`).
 
 ## Setup
 
@@ -29,7 +29,7 @@ Set `OPENAI_MODEL=llama3.2` and `LLM_BASE_URL=http://localhost:11434/v1` in `.en
 
 User input is screened before it reaches the model. Model output is parsed as a single SQL statement and only SELECT or read-only set-operation ASTs are accepted; DDL, DML, SELECT INTO, multiple statements, and malformed SQL are blocked. Database execution errors trigger a reflection prompt with the schema and database error, for at most three retries.
 
-The project includes a lightweight deterministic input scanner. NeMo Guardrails is an optional deployment integration point; install and configure NeMo rails for policy/model-based guardrails in environments that require it.
+Raw user input passes through a NeMo Guardrails regex input rail before it reaches the SQL-generation model. A deterministic local scanner provides a second input check, and sqlglot independently validates every generated SQL statement before execution. The NeMo input rail is rule-based and does not require another model or an API key.
 
 ## Tests
 

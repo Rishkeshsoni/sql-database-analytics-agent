@@ -41,3 +41,15 @@ def test_retry_limit_stops_after_three_attempts():
 def test_local_openai_compatible_endpoint_needs_no_api_key():
     agent = AnalyticsAgent(Database("sqlite://"), model="llama3.2", base_url="http://localhost:11434/v1")
     assert agent.llm is not None
+
+def test_nemo_guardrail_blocks_before_database_execution():
+    db = Database("sqlite://")
+    with db.engine.begin() as conn:
+        conn.execute(text("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_date TEXT)"))
+        conn.execute(text("INSERT INTO orders VALUES (1, '2025-01-01')"))
+    agent = AnalyticsAgent(db)
+
+    result = agent.ask("DROP TABLE orders; --")
+
+    assert result["blocked"] is True
+    assert db.query("SELECT id FROM orders") == [{"id": 1}]
